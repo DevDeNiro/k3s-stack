@@ -82,7 +82,8 @@ Pour un cluster existant, faire pointer le nouveau domaine vers le VPS, ajouter 
 `GATEWAY_HOSTNAMES`, puis relancer `sudo ./vps/scripts/setup-gateway-api.sh`. Si l'organisation est nouvelle,
 l'ajouter à `SCM_ORGANIZATIONS`, vérifier que les deux jetons de l'étape 3 permettent d'accéder à ses dépôts et
 images, puis relancer `sudo ./vps/scripts/apply-config.sh`. En cas de changement de jeton, suivre la procédure
-de rotation de [`../README.md`](../README.md#scriptsexport-secretssh). Le dépôt doit contenir `helm/my-app/` et publier une image
+de rotation de [`../README.md`](../README.md#scriptsexport-secretssh). Le dépôt doit contenir `helm/my-app/` et publier
+une image
 `ghcr.io/my-org/my-app:main-<sha complet>` sur `main`.
 
 ```bash
