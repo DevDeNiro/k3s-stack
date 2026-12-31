@@ -1,5 +1,6 @@
-# Golden path of a Go service. In the .gitlab-ci.yml of the application:
-#   include: https://raw.githubusercontent.com/DevDeNiro/k3s-stack/main/ci/go-service.yml
+# Golden path of a Go service. In the .gitlab-ci.yml of the application, pinned to a
+# commit (GitLab caches this file, and a pipeline must not change by surprise):
+#   include: https://raw.githubusercontent.com/DevDeNiro/k3s-stack/<commit>/ci/go-service.yml
 #
 # Merge request: tests. main: tests, then one image per commit, for amd64 and arm64, with
 # its SBOM, signed with the key of OpenBao. No secret is stored in GitLab.
