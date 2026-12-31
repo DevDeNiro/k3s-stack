@@ -27,6 +27,15 @@ ports:
   - port: 127.0.0.1:443:443
     nodeFilters: [loadbalancer]
 
+# Public names, for the node (API server) and the pods. They go through the k3d load
+# balancer: the node cannot reach the ports of the gateway on its own address. Docker
+# gives the first free address to the load balancer, the server keeps 172.30.0.3.
+hostAliases:
+  - ip: 172.30.0.2
+    hostnames:
+      - auth.k3s-stack.localhost
+      - argocd.k3s-stack.localhost
+
 files:
   - description: K3s server configuration
     source: k3s/server.yaml
@@ -40,6 +49,14 @@ files:
     source: k3s/audit-policy.yaml
     destination: /var/lib/rancher/k3s/server/audit/policy.yaml
     nodeFilters: ["server:*"]
+  - description: Keycloak identities on the Kubernetes API
+    source: k3s/authentication.yaml
+    destination: /etc/rancher/k3s/authentication.yaml
+    nodeFilters: ["server:*"]
+  - description: Internal CA, trusted by the node (API server, image pulls)
+    source: internal-ca.crt
+    destination: /etc/ssl/certs/k3s-stack-internal-ca.pem
+    nodeFilters: ["server:*"]
   - description: Network (Cilium)
     source: ../../platform/bootstrap/cilium.yaml
     destination: /var/lib/rancher/k3s/server/manifests/platform-cilium.yaml
@@ -47,6 +64,10 @@ files:
   - description: GitOps engine (Argo CD)
     source: ../../platform/bootstrap/argocd.yaml
     destination: /var/lib/rancher/k3s/server/manifests/platform-argocd.yaml
+    nodeFilters: ["server:*"]
+  - description: Settings of Argo CD for this cluster
+    source: manifests/argocd.yaml
+    destination: /var/lib/rancher/k3s/server/manifests/platform-argocd-config.yaml
     nodeFilters: ["server:*"]
   - description: Bootstrap secrets, created once from secret-zero.example.yaml
     source: secret-zero.yaml

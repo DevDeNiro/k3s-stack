@@ -1,0 +1,5 @@
+# Set by platform/root
+domain: ""
+image: quay.io/keycloak/keycloak
+postgresImage: ghcr.io/cloudnative-pg/postgresql:18.4-minimal-trixie
+rateLimit: { rate: 10r/s, burst: 20 }

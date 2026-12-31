@@ -3,7 +3,7 @@ metadata:
   labels:
     app.kubernetes.io/name: tofu
 spec:
-  serviceAccountName: tofu
+  serviceAccountName: tofu-{{ .root.Values.stack }}
   restartPolicy: Never
   priorityClassName: platform-critical
   securityContext:
@@ -21,13 +21,19 @@ spec:
         - |
           cp /config/*.tf /work/
           cd /work
-          tofu init -input=false -no-color
+          tofu init -input=false -no-color -backend-config=secret_suffix={{ .root.Values.stack }}
           {{ .command }}
       env:
         - name: HOME
           value: /work
         - name: TF_IN_AUTOMATION
           value: "true"
+        - name: TF_VAR_stack
+          value: {{ .root.Values.stack }}
+        - name: TF_VAR_domain
+          value: {{ .root.Values.domain | quote }}
+        - name: TF_VAR_admins
+          value: {{ toJson .root.Values.admins | quote }}
         - name: TF_VAR_state_passphrase
           valueFrom:
             secretKeyRef:
@@ -50,7 +56,7 @@ spec:
   volumes:
     - name: config
       configMap:
-        name: tofu-config
+        name: tofu-config-{{ .root.Values.stack }}
     - name: work
       emptyDir: {}
     - name: tmp
@@ -69,20 +75,21 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: tofu-config
+  name: tofu-config-{{ .Values.stack }}
 data:
-  {{- (.Files.Glob "config/*.tf").AsConfig | nindent 2 }}
+  {{- (.Files.Glob "config/common/*.tf").AsConfig | nindent 2 }}
+  {{- (.Files.Glob (printf "config/%s/*.tf" .Values.stack)).AsConfig | nindent 2 }}
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: tofu
+  name: tofu-{{ .Values.stack }}
 ---
 # State and lock of the "kubernetes" backend, in this namespace only
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: tofu-state
+  name: tofu-state-{{ .Values.stack }}
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
@@ -94,25 +101,26 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: tofu-state
+  name: tofu-state-{{ .Values.stack }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: tofu-state
+  name: tofu-state-{{ .Values.stack }}
 subjects:
   - kind: ServiceAccount
-    name: tofu
+    name: tofu-{{ .Values.stack }}
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: tofu-apply
+  name: tofu-apply-{{ .Values.stack }}
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/sync-wave: "1"
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 3
+  # Keycloak may still be starting
+  backoffLimit: 6
   activeDeadlineSeconds: 900
   template:
     {{- include "tofu.pod" (dict "root" . "command" "tofu apply -input=false -no-color -auto-approve -lock-timeout=5m") | nindent 4 }}
@@ -120,7 +128,7 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: tofu-drift
+  name: tofu-drift-{{ .Values.stack }}
 spec:
   schedule: {{ .Values.driftSchedule | quote }}
   concurrencyPolicy: Forbid
@@ -133,3 +141,17 @@ spec:
       template:
         # Exit code 2 when the plan is not empty
         {{- include "tofu.pod" (dict "root" . "command" "tofu plan -input=false -no-color -detailed-exitcode -lock-timeout=5m") | nindent 8 }}
+{{- range .Values.admins }}
+---
+# First password of the user, readable with the rights on this namespace
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: user-{{ . }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-platform }
+  dataFrom:
+    - extract: { key: users/{{ . }} }
+{{- end }}

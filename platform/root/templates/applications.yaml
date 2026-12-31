@@ -1,4 +1,5 @@
 {{- $cluster := required "cluster is required" .Values.cluster }}
+{{- $domain := required "domain is required" .Values.domain }}
 {{- $source := .Values.source }}
 {{- range $name, $component := .Values.components }}
 ---
@@ -14,13 +15,18 @@ spec:
   source:
     repoURL: {{ $source.repoURL }}
     targetRevision: {{ $source.targetRevision | default "HEAD" }}
-    path: platform/{{ $name }}
+    path: platform/{{ $component.chart | default $name }}
     {{- if $component.helm }}
     helm:
       ignoreMissingValueFiles: true
       valueFiles:
         - values.yaml
         - /clusters/{{ $cluster }}/values/{{ $name }}.yaml
+      valuesObject:
+        domain: {{ $domain }}
+        {{- with $component.values }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     {{- end }}
   destination:
     server: https://kubernetes.default.svc
@@ -47,3 +53,27 @@ spec:
         factor: 2
         maxDuration: 3m
 {{- end }}
+---
+# Manifests that only concern this cluster
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+spec:
+  project: platform
+  source:
+    repoURL: {{ $source.repoURL }}
+    targetRevision: {{ $source.targetRevision | default "HEAD" }}
+    path: clusters/{{ $cluster }}/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

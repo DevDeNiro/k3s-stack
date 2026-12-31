@@ -1,0 +1,4 @@
+# People with full rights on the platform. Their first password is in the Secret
+# tofu/user-<name>.
+admins:
+  - devdeniro

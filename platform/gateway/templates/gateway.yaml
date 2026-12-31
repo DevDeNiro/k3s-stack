@@ -1,0 +1,68 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: platform-gateway
+spec:
+  secretName: platform-gateway-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  dnsNames: ["*.{{ .Values.domain }}"]
+  issuerRef: { kind: ClusterIssuer, name: internal }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: Same }
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.{{ .Values.domain }}"
+      tls:
+        certificateRefs:
+          - name: platform-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: {{ toJson .Values.routeNamespaces }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+spec:
+  parentRefs:
+    - name: platform
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect: { scheme: https, statusCode: 301 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  parentRefs:
+    - name: platform
+      namespace: {{ .Release.Namespace }}
+      sectionName: https
+  hostnames: ["argocd.{{ .Values.domain }}"]
+  rules:
+    - backendRefs:
+        - name: argocd-server
+          port: 80

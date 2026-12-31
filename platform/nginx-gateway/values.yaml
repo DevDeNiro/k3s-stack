@@ -1,0 +1,32 @@
+nginx-gateway-fabric:
+  nginxGateway:
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+      limits: { memory: 192Mi }
+  nginx:
+    # Query strings and Referer carry tokens: never logged
+    config:
+      logging:
+        accessLog:
+          escape: json
+          format: >-
+            {"time":"$time_iso8601","remote_addr":"$remote_addr","host":"$host","method":"$request_method","path":"$uri","protocol":"$server_protocol","status":$status,"body_bytes_sent":$body_bytes_sent,"request_time":$request_time,"upstream_status":"$upstream_status","upstream_response_time":"$upstream_response_time","user_agent":"$http_user_agent"}
+    # One pod owns the ports of the node: stop it before starting the next one
+    patches:
+      - type: StrategicMerge
+        value:
+          spec:
+            strategy:
+              type: RollingUpdate
+              rollingUpdate:
+                maxSurge: 0
+                maxUnavailable: 1
+    container:
+      hostPorts:
+        - { port: 80, containerPort: 80 }
+        - { port: 443, containerPort: 443 }
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }
+    service:
+      type: ClusterIP

@@ -41,6 +41,8 @@ spec:
         # TLS ends at the gateway
         server.insecure: true
       cm:
+        # Keycloak only. Break-glass: kubectl with the kubeconfig of the node
+        admin.enabled: false
         application.resourceTrackingMethod: annotation
         # Also the delay before a new attempt after a failed comparison
         timeout.reconciliation: 60s
@@ -61,6 +63,10 @@ spec:
       rbac:
         # No implicit right: every role is granted explicitly
         policy.default: ""
+        scopes: "[groups]"
+        policy.csv: |
+          g, platform-admins, role:admin
+          g, platform-viewers, role:readonly
     dex:
       enabled: false
     notifications:
@@ -70,6 +76,18 @@ spec:
         requests: { cpu: 100m, memory: 256Mi }
         limits: { memory: 768Mi }
     server:
+      # Trusts the internal CA, which signs the certificate of Keycloak
+      env:
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/certs:/etc/platform-ca
+      volumes:
+        - name: platform-ca
+          configMap:
+            name: platform-ca
+      volumeMounts:
+        - name: platform-ca
+          mountPath: /etc/platform-ca
+          readOnly: true
       resources:
         requests: { cpu: 25m, memory: 96Mi }
         limits: { memory: 256Mi }

@@ -1,15 +1,8 @@
 terraform {
   required_version = "~> 1.13.0"
 
-  required_providers {
-    vault = {
-      source  = "hashicorp/vault"
-      version = "~> 5.0"
-    }
-  }
-
+  # secret_suffix: name of the stack, given by the Job
   backend "kubernetes" {
-    secret_suffix     = "platform"
     namespace         = "tofu"
     in_cluster_config = true
   }
@@ -38,6 +31,18 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
+variable "stack" {
+  type = string
+}
+
+variable "domain" {
+  type = string
+}
+
+variable "admins" {
+  type = list(string)
+}
+
 provider "vault" {
   address          = "https://openbao.openbao.svc:8200"
   ca_cert_file     = "/etc/internal-ca/ca.crt"
@@ -46,7 +51,7 @@ provider "vault" {
   auth_login {
     path = "auth/kubernetes/login"
     parameters = {
-      role = "tofu"
+      role = "tofu-${var.stack}"
       jwt  = file("/var/run/secrets/openbao/token")
     }
   }

@@ -3,6 +3,7 @@
 
 # Bootstrap secrets of a cluster (the only values that cannot live in Git)
 clusters/*/secret-zero.yaml
+clusters/*/internal-ca.crt
 
 # Helm dependencies, downloaded from Chart.lock
 platform/*/charts/

@@ -1,2 +1,3 @@
 # Cluster-specific values of platform/root
 cluster: lab
+domain: k3s-stack.localhost

@@ -1,0 +1,18 @@
+# The operator creates the Secret keycloak-db-app (user, password) and the CA of the
+# server certificate, keycloak-db-ca
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  imageName: {{ .Values.postgresImage }}
+  priorityClassName: platform-critical
+  bootstrap:
+    initdb: { database: keycloak, owner: keycloak }
+  storage: { size: 2Gi }
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }

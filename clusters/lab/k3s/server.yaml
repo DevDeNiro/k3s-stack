@@ -13,6 +13,7 @@ secrets-encryption: true
 secrets-encryption-provider: secretbox
 
 kube-apiserver-arg:
+  - authentication-config=/etc/rancher/k3s/authentication.yaml
   - audit-policy-file=/var/lib/rancher/k3s/server/audit/policy.yaml
   - audit-log-path=/var/log/kubernetes/audit/audit.log
   - audit-log-maxage=7
