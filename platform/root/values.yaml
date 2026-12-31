@@ -1,0 +1,21 @@
+# Name of the directory of clusters/ holding the values of the cluster
+cluster: ""
+
+source:
+  repoURL: https://github.com/DevDeNiro/k3s-stack.git
+  # Empty: default branch of the repository
+  targetRevision: ""
+
+# Each key is a directory of platform/. A wave starts once the previous one is
+# healthy.
+#   namespace  destination of the resources that do not set their own
+#   wave       order of installation
+#   helm       true for a chart: values.yaml of the component, then
+#              clusters/<cluster>/values/<component>.yaml when it exists
+components:
+  bootstrap:
+    namespace: kube-system
+    wave: -20
+  baseline:
+    namespace: kube-system
+    wave: -10

@@ -1,0 +1,43 @@
+# Kubernetes audit policy. The first matching rule applies.
+# Secrets and ConfigMaps never go above Metadata: their content must not be logged.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Noise: health checks and the control plane talking to itself
+  - level: None
+    nonResourceURLs: ["/healthz*", "/livez*", "/readyz*", "/metrics", "/version"]
+  - level: None
+    resources:
+      - group: coordination.k8s.io
+        resources: ["leases"]
+      - group: ""
+        resources: ["events"]
+      - group: events.k8s.io
+        resources: ["events"]
+
+  # Every access to a Secret, reads included, whoever makes it
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "serviceaccounts/token"]
+
+  # Interactive access to a workload
+  - level: Request
+    resources:
+      - group: ""
+        resources: ["pods/exec", "pods/attach", "pods/portforward", "pods/ephemeralcontainers"]
+
+  # Who granted what to whom
+  - level: Request
+    verbs: ["create", "update", "patch", "delete", "deletecollection"]
+    resources:
+      - group: rbac.authorization.k8s.io
+
+  # Other reads are not recorded
+  - level: None
+    verbs: ["get", "list", "watch"]
+
+  # Every other change
+  - level: Metadata

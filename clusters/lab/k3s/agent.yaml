@@ -1,0 +1,8 @@
+# K3s agent, installed as /etc/rancher/k3s/config.yaml
+# Same kubelet settings as server.yaml
+resolv-conf: /etc/rancher/k3s/resolv.conf
+kubelet-arg:
+  - kube-reserved=cpu=200m,memory=384Mi
+  - system-reserved=cpu=100m,memory=128Mi
+  - eviction-hard=memory.available<200Mi,nodefs.available<5%,imagefs.available<5%
+  - pod-max-pids=1024

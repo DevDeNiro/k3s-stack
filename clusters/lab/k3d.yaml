@@ -1,0 +1,106 @@
+# Cluster "lab": the only command to run is
+#   k3d cluster create --config clusters/lab/k3d.yaml
+#
+# K3s applies the files of server/manifests by itself: Cilium, Argo CD, then the
+# root Application. From there Argo CD reconciles everything from Git.
+#
+# K3S_STACK_REVISION selects the Git revision to follow. Unset, Argo CD follows
+# the default branch; set it only to try a branch before its merge.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: lab
+image: rancher/k3s:v1.36.8-k3s1
+servers: 1
+agents: 2
+
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6443"
+
+ports:
+  - port: 127.0.0.1:80:80
+    nodeFilters: [loadbalancer]
+  - port: 127.0.0.1:443:443
+    nodeFilters: [loadbalancer]
+
+files:
+  - description: K3s server configuration
+    source: k3s/server.yaml
+    destination: /etc/rancher/k3s/config.yaml
+    nodeFilters: ["server:*"]
+  - description: K3s agent configuration
+    source: k3s/agent.yaml
+    destination: /etc/rancher/k3s/config.yaml
+    nodeFilters: ["agent:*"]
+  - description: Upstream DNS servers of the pods
+    source: k3s/resolv.conf
+    destination: /etc/rancher/k3s/resolv.conf
+    nodeFilters: ["server:*", "agent:*"]
+  - description: Kubernetes audit policy
+    source: k3s/audit-policy.yaml
+    destination: /var/lib/rancher/k3s/server/audit/policy.yaml
+    nodeFilters: ["server:*"]
+  - description: Network (Cilium)
+    source: ../../platform/bootstrap/cilium.yaml
+    destination: /var/lib/rancher/k3s/server/manifests/platform-cilium.yaml
+    nodeFilters: ["server:*"]
+  - description: GitOps engine (Argo CD)
+    source: ../../platform/bootstrap/argocd.yaml
+    destination: /var/lib/rancher/k3s/server/manifests/platform-argocd.yaml
+    nodeFilters: ["server:*"]
+  - description: Root Application, the only object that is not managed from Git
+    destination: /var/lib/rancher/k3s/server/manifests/platform-root.yaml
+    nodeFilters: ["server:*"]
+    source: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: AppProject
+      metadata:
+        name: platform
+        namespace: argocd
+      spec:
+        description: Platform components, cluster-wide rights
+        sourceRepos:
+          - https://github.com/DevDeNiro/k3s-stack.git
+        destinations:
+          - server: https://kubernetes.default.svc
+            namespace: "*"
+        clusterResourceWhitelist:
+          - group: "*"
+            kind: "*"
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: root
+        namespace: argocd
+      spec:
+        project: platform
+        source:
+          repoURL: https://github.com/DevDeNiro/k3s-stack.git
+          targetRevision: "${K3S_STACK_REVISION}"
+          path: platform/root
+          helm:
+            valueFiles:
+              - values.yaml
+              - /clusters/lab/values/root.yaml
+            parameters:
+              - name: source.targetRevision
+                value: "${K3S_STACK_REVISION}"
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: argocd
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+          syncOptions:
+            - ServerSideApply=true
+
+options:
+  k3d:
+    wait: true
+    timeout: 300s
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
