@@ -21,7 +21,7 @@ spec:
         - |
           cp /config/*.tf /work/
           cd /work
-          tofu init -input=false -no-color -backend-config=secret_suffix={{ .root.Values.stack }}
+          tofu init -input=false -no-color
           {{ .command }}
       env:
         - name: HOME
@@ -34,6 +34,16 @@ spec:
           value: {{ .root.Values.domain | quote }}
         - name: TF_VAR_admins
           value: {{ toJson .root.Values.admins | quote }}
+        {{- if .root.Values.gitlab }}
+        # Resources on gitlab.com outlive the cluster, so does their state
+        {{- range list "GITLAB_TOKEN" "TF_HTTP_PASSWORD" }}
+        - name: {{ . }}
+          valueFrom:
+            secretKeyRef:
+              name: gitlab
+              key: token
+        {{- end }}
+        {{- end }}
         - name: TF_VAR_state_passphrase
           valueFrom:
             secretKeyRef:

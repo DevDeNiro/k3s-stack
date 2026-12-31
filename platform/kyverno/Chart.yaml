@@ -1,0 +1,9 @@
+apiVersion: v2
+name: kyverno
+description: Admission policies
+type: application
+version: 1.0.0
+dependencies:
+  - name: kyverno
+    version: 3.10.0
+    repository: https://kyverno.github.io/kyverno

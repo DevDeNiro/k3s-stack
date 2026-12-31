@@ -1,0 +1,1 @@
+include: https://raw.githubusercontent.com/DevDeNiro/k3s-stack/main/ci/go-service.yml

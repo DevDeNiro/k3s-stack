@@ -1,0 +1,24 @@
+# Required: repository and digest are written by the delivery, never by hand
+image:
+  repository: ""
+  digest: ""
+
+replicas: 1
+port: 8080
+# Plain settings, given as environment variables
+env: {}
+# Secrets read in OpenBao, given as environment variables: NAME: { key, property }
+secrets: {}
+
+probes:
+  liveness: /healthz
+  readiness: /readyz
+
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 128Mi }
+
+# Host name, published through the platform gateway. Empty: internal service
+host: ""
+# Applications of the same namespace allowed to call this one
+allowFrom: []

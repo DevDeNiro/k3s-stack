@@ -1,12 +1,6 @@
 terraform {
   required_version = "~> 1.13.0"
 
-  # secret_suffix: name of the stack, given by the Job
-  backend "kubernetes" {
-    namespace         = "tofu"
-    in_cluster_config = true
-  }
-
   encryption {
     key_provider "pbkdf2" "passphrase" {
       passphrase = var.state_passphrase

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kyverno-policies
+description: Rules of the tenant namespaces (label platform.k3s-stack.io/tenant)
+type: application
+version: 1.0.0

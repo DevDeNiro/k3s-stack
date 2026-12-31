@@ -1,0 +1,6 @@
+dependencies:
+- name: kyverno
+  repository: https://kyverno.github.io/kyverno
+  version: 3.10.0
+digest: sha256:a358f3e3f7626c2f79f27a89728337532cb00d9092c64bbfd077f02bda7bd488
+generated: "2026-12-31T17:15:15.421275+01:00"

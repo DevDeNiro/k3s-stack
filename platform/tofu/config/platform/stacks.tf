@@ -3,6 +3,7 @@ locals {
   stacks = {
     identity = { read = ["keycloak"], write = ["users/*", "oidc/*"] }
     registry = { read = ["harbor", "oidc/harbor"], write = ["registry/*"] }
+    gitlab   = { read = [], write = ["gitlab/*"] }
   }
 }
 

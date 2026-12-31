@@ -1,0 +1,72 @@
+{{- define "tenants" -}}
+namespaceSelector:
+  matchExpressions:
+    - { key: platform.k3s-stack.io/tenant, operator: Exists }
+{{- end }}
+{{- define "containers" -}}
+object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+{{- end }}
+# 1. Only the images of the platform registry
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: trusted-registry
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    {{- include "tenants" . | nindent 4 }}
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], resources: [pods, pods/ephemeralcontainers], operations: [CREATE, UPDATE] }
+  validations:
+    - expression: >-
+        ({{ include "containers" . }}).all(c, c.image.startsWith("harbor.{{ .Values.domain }}/apps/"))
+      message: "Images must come from harbor.{{ .Values.domain }}/apps/"
+---
+# 2. Signed by the CI, and referenced by digest: a tag is replaced by the verified digest
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: signed-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    {{- include "tenants" . | nindent 4 }}
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], resources: [pods], operations: [CREATE, UPDATE] }
+  matchImageReferences:
+    - glob: "harbor.{{ .Values.domain }}/*"
+  credentials:
+    secrets: [registry-pull]
+  validationConfigurations: { mutateDigest: true, verifyDigest: true, required: true }
+  variables:
+    - name: publicKey
+      expression: >-
+        string(base64.decode(resource.Get("v1", "secrets", "{{ .Release.Namespace }}", "cosign").data["cosign.pub"]))
+  attestors:
+    - name: ci
+      cosign:
+        key: { expression: variables.publicKey }
+        # Signatures are not published on a public log
+        ctlog: { insecureIgnoreTlog: true, insecureIgnoreSCT: true }
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(count, count > 0)
+      message: "Image not signed by the CI"
+---
+# 3. A tenant opens flows between pods, never towards an address or the whole world.
+# Internet access is granted by the platform, in tenants/<app>.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: no-open-egress
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    {{- include "tenants" . | nindent 4 }}
+    resourceRules:
+      - { apiGroups: [networking.k8s.io], apiVersions: [v1], resources: [networkpolicies], operations: [CREATE, UPDATE] }
+  validations:
+    - expression: >-
+        object.spec.?egress.orValue([]).all(rule,
+          rule.?to.orValue([]).size() > 0 && rule.to.all(peer, !has(peer.ipBlock)))
+      message: "Egress must target pods: Internet access is declared in tenants/<app>.yaml"

@@ -1,0 +1,29 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: gitlab-runner-token
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-platform }
+  target:
+    template:
+      data:
+        runner-token: "{{`{{ .token }}`}}"
+        runner-registration-token: ""
+  data:
+    - secretKey: token
+      remoteRef: { key: gitlab/runner, property: token }
+---
+# A job runs the code of an application: no access to the Kubernetes API nor to the nodes
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ci-jobs
+spec:
+  endpointSelector:
+    matchLabels: { platform.k3s-stack.io/ci-job: "true" }
+  enableDefaultDeny: { ingress: true, egress: false }
+  ingress: [{}]
+  egressDeny:
+    - toEntities: [kube-apiserver, host, remote-node]

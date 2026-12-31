@@ -1,0 +1,62 @@
+# Golden path of a Go service. In the .gitlab-ci.yml of the application:
+#   include: https://raw.githubusercontent.com/DevDeNiro/k3s-stack/main/ci/go-service.yml
+#
+# Merge request: tests. main: tests, then one image per commit, for amd64 and arm64, with
+# its SBOM, signed with the key of OpenBao. No secret is stored in GitLab.
+stages: [test, image]
+
+default:
+  image: golang:1.27-bookworm
+  interruptible: true
+
+variables:
+  GOPATH: $CI_PROJECT_DIR/.go
+  OPENBAO: https://openbao.openbao.svc:8200
+  KO_VERSION: "0.19.2"
+  COSIGN_VERSION: "3.1.7"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+test:
+  stage: test
+  script:
+    - test -z "$(gofmt -l $(git ls-files '*.go'))"
+    - go vet ./...
+    - go test -race ./...
+
+image:
+  stage: image
+  interruptible: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  id_tokens:
+    CI_IDENTITY:
+      aud: https://openbao.openbao.svc:8200
+  script:
+    # Tools, checked against the checksums of their release
+    - mkdir -p /tmp/bin && cd /tmp/bin && export PATH=/tmp/bin:$PATH
+    - case $(uname -m) in aarch64) A=arm64 K=arm64 ;; *) A=amd64 K=x86_64 ;; esac
+    - curl -fsSLO "https://github.com/ko-build/ko/releases/download/v$KO_VERSION/ko_${KO_VERSION}_Linux_$K.tar.gz"
+    - curl -fsSL "https://github.com/ko-build/ko/releases/download/v$KO_VERSION/checksums.txt" | grep "ko_${KO_VERSION}_Linux_$K.tar.gz$" | sha256sum -c -
+    - tar xzf ko_*.tar.gz ko
+    - curl -fsSLO "https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign-linux-$A"
+    - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign_checksums.txt" | grep "cosign-linux-$A$" | sha256sum -c -
+    - install -m 755 cosign-linux-$A cosign && cd "$CI_PROJECT_DIR"
+    # The identity of the job is exchanged for a 10-minute token
+    - field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
+    - bao() { curl -fsS --cacert /etc/internal-ca/ca.crt "$@"; }
+    - export VAULT_ADDR=$OPENBAO
+    - export VAULT_TOKEN=$(bao "$OPENBAO/v1/auth/gitlab/login" --data "{\"role\":\"ci\",\"jwt\":\"$CI_IDENTITY\"}" | field client_token)
+    - REGISTRY=$(bao -H "X-Vault-Token:$VAULT_TOKEN" "$OPENBAO/v1/platform/data/registry/ci")
+    - HOST=$(echo "$REGISTRY" | field host)
+    - echo "$REGISTRY" | field password | ko login "$HOST" --username "$(echo "$REGISTRY" | field username)" --password-stdin
+    - export KO_DOCKER_REPO="$HOST/apps/$CI_PROJECT_NAME"
+    - IMAGE=$(ko build --bare --tags "$CI_COMMIT_SHA" --platform linux/amd64,linux/arm64 .)
+    - cosign sign --yes --key hashivault://cosign --tlog-upload=false --use-signing-config=false --new-bundle-format=false "$IMAGE"
+    - echo "$IMAGE" | tee image.txt
+  artifacts:
+    paths: [image.txt]
+    expire_in: 30 days

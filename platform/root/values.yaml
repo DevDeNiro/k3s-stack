@@ -92,3 +92,26 @@ components:
     helm: true
     values:
       stack: registry
+  kyverno:
+    namespace: kyverno
+    podSecurity: restricted
+    wave: -4
+    helm: true
+  tofu-gitlab:
+    namespace: tofu
+    chart: tofu
+    wave: -1
+    helm: true
+    values:
+      stack: gitlab
+      gitlab: true
+  kyverno-policies:
+    namespace: kyverno
+    wave: 0
+    helm: true
+  gitlab-runner:
+    namespace: gitlab-runner
+    # The jobs run as an ordinary user, but GitLab does not set a seccomp profile
+    podSecurity: baseline
+    wave: 0
+    helm: true

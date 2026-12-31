@@ -1,0 +1,124 @@
+{{- $name := .Release.Name }}
+{{- $labels := dict "app.kubernetes.io/name" $name }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- toYaml $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {{- toYaml $labels | nindent 6 }}
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: {{- toYaml $labels | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      imagePullSecrets: [{ name: registry-pull }]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- toYaml $labels | nindent 14 }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          ports: [{ name: http, containerPort: {{ .Values.port }} }]
+          env:
+            - { name: PORT, value: {{ .Values.port | quote }} }
+            {{- range $key, $value := .Values.env }}
+            - { name: {{ $key }}, value: {{ $value | quote }} }
+            {{- end }}
+          {{- if .Values.secrets }}
+          envFrom: [{ secretRef: { name: {{ $name }} } }]
+          {{- end }}
+          livenessProbe: { httpGet: { path: {{ .Values.probes.liveness }}, port: http } }
+          readinessProbe: { httpGet: { path: {{ .Values.probes.readiness }}, port: http }, periodSeconds: 5 }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- toYaml $labels | nindent 4 }}
+spec:
+  selector: {{- toYaml $labels | nindent 4 }}
+  ports: [{ name: http, port: 80, targetPort: http }]
+{{- if gt (int .Values.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- toYaml $labels | nindent 6 }}
+{{- end }}
+{{- with .Values.secrets }}
+---
+# The store "openbao" of the namespace only reads the secrets of this application
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}
+  annotations: { argocd.argoproj.io/sync-wave: "-1" }
+spec:
+  refreshInterval: 1m
+  secretStoreRef: { kind: SecretStore, name: openbao }
+  data:
+    {{- range $key, $ref := . }}
+    - secretKey: {{ $key }}
+      remoteRef: { key: {{ $ref.key }}, property: {{ $ref.property }} }
+    {{- end }}
+{{- end }}
+{{- with .Values.host }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+spec:
+  parentRefs: [{ name: platform, namespace: nginx-gateway, sectionName: https }]
+  hostnames: [{{ . | quote }}]
+  rules:
+    - backendRefs: [{ name: {{ $name }}, port: 80 }]
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $labels | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: http }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+        {{- if .Values.host }}
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: nginx-gateway } }
+        {{- end }}
+        {{- range .Values.allowFrom }}
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ . }} } }
+        {{- end }}
