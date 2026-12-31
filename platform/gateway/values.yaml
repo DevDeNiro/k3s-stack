@@ -1,4 +1,4 @@
 # Set by platform/root
 domain: ""
 # Namespaces allowed to publish a route under the domain
-routeNamespaces: [argocd, keycloak]
+routeNamespaces: [argocd, keycloak, harbor]

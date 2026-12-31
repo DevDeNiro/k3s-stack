@@ -35,6 +35,7 @@ hostAliases:
     hostnames:
       - auth.k3s-stack.localhost
       - argocd.k3s-stack.localhost
+      - harbor.k3s-stack.localhost
 
 files:
   - description: K3s server configuration
@@ -44,6 +45,10 @@ files:
   - description: Upstream DNS servers of the pods
     source: k3s/resolv.conf
     destination: /etc/rancher/k3s/resolv.conf
+    nodeFilters: ["server:*"]
+  - description: Public images pulled through Harbor
+    source: k3s/registries.yaml
+    destination: /etc/rancher/k3s/registries.yaml
     nodeFilters: ["server:*"]
   - description: Kubernetes audit policy
     source: k3s/audit-policy.yaml

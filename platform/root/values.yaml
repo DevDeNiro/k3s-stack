@@ -80,3 +80,15 @@ components:
     helm: true
     values:
       stack: identity
+  harbor:
+    namespace: harbor
+    podSecurity: restricted
+    wave: -2
+    helm: true
+  tofu-registry:
+    namespace: tofu
+    chart: tofu
+    wave: -1
+    helm: true
+    values:
+      stack: registry

@@ -1,0 +1,78 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: harbor-secrets
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-platform }
+  dataFrom:
+    - extract: { key: harbor }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-token
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: harbor-token
+  commonName: harbor-token
+  duration: 8760h
+  renewBefore: 720h
+  privateKey: { algorithm: RSA, size: 4096, rotationPolicy: Always }
+  dnsNames: [harbor-core]
+  issuerRef: { kind: ClusterIssuer, name: internal }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: harbor-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  imageName: {{ .Values.postgresImage }}
+  priorityClassName: platform-critical
+  bootstrap:
+    initdb: { database: registry, owner: harbor }
+  storage: { size: 2Gi }
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: harbor
+spec:
+  parentRefs:
+    - { name: platform, namespace: nginx-gateway, sectionName: https }
+  hostnames: ["harbor.{{ .Values.domain }}"]
+  rules:
+    - backendRefs: [{ name: harbor, port: 80 }]
+---
+# Image layers have no size limit
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ClientSettingsPolicy
+metadata:
+  name: harbor
+spec:
+  targetRef: { group: gateway.networking.k8s.io, kind: HTTPRoute, name: harbor }
+  body: { maxSize: "0" }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [nginx-gateway, tofu, cnpg-system, monitoring]
