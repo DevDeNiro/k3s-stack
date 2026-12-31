@@ -48,6 +48,10 @@ files:
     source: ../../platform/bootstrap/argocd.yaml
     destination: /var/lib/rancher/k3s/server/manifests/platform-argocd.yaml
     nodeFilters: ["server:*"]
+  - description: Bootstrap secrets, created once from secret-zero.example.yaml
+    source: secret-zero.yaml
+    destination: /var/lib/rancher/k3s/server/manifests/platform-secret-zero.yaml
+    nodeFilters: ["server:*"]
   - description: Root Application, the only object that is not managed from Git
     destination: /var/lib/rancher/k3s/server/manifests/platform-root.yaml
     nodeFilters: ["server:*"]

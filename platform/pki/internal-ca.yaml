@@ -1,0 +1,51 @@
+# Internal CA of the cluster: no dependency on a public CA.
+#   ClusterIssuer internal     signs the certificates of the platform
+#   ConfigMap     internal-ca  CA certificate (ca.crt), present in every namespace
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: self-signed
+  namespace: cert-manager
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: k3s-stack internal CA
+  secretName: internal-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    # A new key would invalidate every certificate already issued
+    rotationPolicy: Never
+  issuerRef:
+    name: self-signed
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: internal
+spec:
+  ca:
+    secretName: internal-ca
+---
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: internal-ca
+spec:
+  sources:
+    - secret:
+        name: internal-ca
+        key: tls.crt
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector: {}

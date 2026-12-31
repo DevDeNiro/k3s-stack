@@ -1,0 +1,30 @@
+cert-manager:
+  global:
+    priorityClassName: platform-critical
+  crds:
+    enabled: true
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  webhook:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+  cainjector:
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
+
+trust-manager:
+  priorityClassName: platform-critical
+  app:
+    trust:
+      namespace: cert-manager
+    webhook:
+      tls:
+        # No dependency on a cert-manager that is still starting
+        helmCert:
+          enabled: true
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }

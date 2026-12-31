@@ -1,0 +1,135 @@
+{{- define "tofu.pod" -}}
+metadata:
+  labels:
+    app.kubernetes.io/name: tofu
+spec:
+  serviceAccountName: tofu
+  restartPolicy: Never
+  priorityClassName: platform-critical
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: tofu
+      image: "{{ .root.Values.image }}:{{ .root.Chart.AppVersion }}"
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          cp /config/*.tf /work/
+          cd /work
+          tofu init -input=false -no-color
+          {{ .command }}
+      env:
+        - name: HOME
+          value: /work
+        - name: TF_IN_AUTOMATION
+          value: "true"
+        - name: TF_VAR_state_passphrase
+          valueFrom:
+            secretKeyRef:
+              name: tofu-state
+              key: passphrase
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 768Mi }
+      volumeMounts:
+        - { name: config, mountPath: /config, readOnly: true }
+        - { name: work, mountPath: /work }
+        - { name: tmp, mountPath: /tmp }
+        - { name: internal-ca, mountPath: /etc/internal-ca, readOnly: true }
+        - { name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true }
+  volumes:
+    - name: config
+      configMap:
+        name: tofu-config
+    - name: work
+      emptyDir: {}
+    - name: tmp
+      emptyDir: {}
+    - name: internal-ca
+      configMap:
+        name: internal-ca
+    - name: openbao-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              path: token
+              audience: openbao
+              expirationSeconds: 600
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tofu-config
+data:
+  {{- (.Files.Glob "config/*.tf").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tofu
+---
+# State and lock of the "kubernetes" backend, in this namespace only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tofu-state
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tofu-state
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tofu-state
+subjects:
+  - kind: ServiceAccount
+    name: tofu
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tofu-apply
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    {{- include "tofu.pod" (dict "root" . "command" "tofu apply -input=false -no-color -auto-approve -lock-timeout=5m") | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tofu-drift
+spec:
+  schedule: {{ .Values.driftSchedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        # Exit code 2 when the plan is not empty
+        {{- include "tofu.pod" (dict "root" . "command" "tofu plan -input=false -no-color -detailed-exitcode -lock-timeout=5m") | nindent 8 }}

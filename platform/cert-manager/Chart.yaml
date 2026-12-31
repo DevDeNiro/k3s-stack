@@ -1,0 +1,12 @@
+apiVersion: v2
+name: cert-manager
+description: Certificates, and distribution of the internal CA to every namespace
+type: application
+version: 1.0.0
+dependencies:
+  - name: cert-manager
+    version: v1.22.0
+    repository: https://charts.jetstack.io
+  - name: trust-manager
+    version: v0.26.0
+    repository: https://charts.jetstack.io

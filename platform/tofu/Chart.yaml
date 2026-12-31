@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tofu
+description: Applies the OpenTofu configuration of config/ after each change
+type: application
+version: 1.0.0
+appVersion: 1.13.14
