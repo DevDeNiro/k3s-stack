@@ -1,0 +1,40 @@
+{{- $cluster := required "cluster is required" .Values.cluster }}
+{{- $source := .Values.source }}
+{{- range $name, $component := .Values.components }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $component.wave | quote }}
+spec:
+  project: platform
+  source:
+    repoURL: {{ $source.repoURL }}
+    targetRevision: {{ $source.targetRevision | default "HEAD" }}
+    path: platform/{{ $name }}
+    {{- if $component.helm }}
+    helm:
+      ignoreMissingValueFiles: true
+      valueFiles:
+        - values.yaml
+        - /clusters/{{ $cluster }}/values/{{ $name }}.yaml
+    {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $component.namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: -1
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- end }}

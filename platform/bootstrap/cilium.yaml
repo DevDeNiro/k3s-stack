@@ -1,0 +1,45 @@
+# Network: Cilium replaces flannel, kube-proxy and the K3s policy controller.
+# Applied by K3s at the first start, then by Argo CD (Application "bootstrap").
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cilium
+  namespace: kube-system
+  annotations:
+    # Losing this file must never uninstall the network of the cluster
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  repo: https://helm.cilium.io/
+  chart: cilium
+  version: 1.20.6
+  targetNamespace: kube-system
+  bootstrap: true
+  timeout: 10m
+  valuesContent: |-
+    kubeProxyReplacement: true
+    # K3s serves the API on this address on every node, servers and agents
+    k8sServiceHost: 127.0.0.1
+    k8sServicePort: 6444
+    ipam:
+      mode: kubernetes
+    routingMode: tunnel
+    tunnelProtocol: vxlan
+    # Nodes running in containers have their own cgroup namespace: without this,
+    # pods cannot reach the ClusterIP Services
+    socketLB:
+      hostNamespaceOnly: true
+    operator:
+      replicas: 1
+    # L7 proxy embedded in the agent instead of one more DaemonSet
+    envoy:
+      enabled: false
+    hubble:
+      enabled: true
+      relay:
+        enabled: false
+      ui:
+        enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi

@@ -1,0 +1,85 @@
+# GitOps engine. Applied by K3s at the first start, then by Argo CD itself
+# (Application "bootstrap").
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: platform-critical
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+value: 1000000
+description: Platform components, scheduled before the applications and evicted after them
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: argocd
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  repo: https://argoproj.github.io/argo-helm
+  chart: argo-cd
+  version: 10.21.2
+  targetNamespace: argocd
+  timeout: 10m
+  valuesContent: |-
+    fullnameOverride: argocd
+    global:
+      priorityClassName: platform-critical
+    configs:
+      params:
+        # TLS ends at the gateway
+        server.insecure: true
+      cm:
+        application.resourceTrackingMethod: annotation
+        timeout.reconciliation: 180s
+        # Without this check, sync waves do not wait for the Applications of the
+        # previous wave to be healthy
+        resource.customizations.health.argoproj.io_Application: |
+          hs = {}
+          hs.status = "Progressing"
+          hs.message = ""
+          if obj.status ~= nil and obj.status.health ~= nil then
+            hs.status = obj.status.health.status
+            if obj.status.health.message ~= nil then
+              hs.message = obj.status.health.message
+            end
+          end
+          return hs
+      rbac:
+        # No implicit right: every role is granted explicitly
+        policy.default: ""
+    dex:
+      enabled: false
+    notifications:
+      enabled: false
+    controller:
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 768Mi }
+    server:
+      resources:
+        requests: { cpu: 25m, memory: 96Mi }
+        limits: { memory: 256Mi }
+    repoServer:
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 512Mi }
+    applicationSet:
+      resources:
+        requests: { cpu: 25m, memory: 64Mi }
+        limits: { memory: 256Mi }
+    redis:
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+        limits: { memory: 128Mi }
