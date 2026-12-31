@@ -11,11 +11,10 @@ kind: Simple
 metadata:
   name: lab
 image: rancher/k3s:v1.36.8-k3s1
-servers: 1
-agents: 2
-
-# With an explicit subnet, k3d gives each node a fixed address. Otherwise Docker may
-# swap them at a restart, and Cilium keeps sending the traffic to the old ones.
+# Three servers and no agent: with an explicit subnet, k3d only fixes the address of
+# the servers. Docker may swap the others at a restart, which breaks Cilium.
+servers: 3
+agents: 0
 subnet: 172.30.0.0/24
 
 kubeAPI:
@@ -33,14 +32,10 @@ files:
     source: k3s/server.yaml
     destination: /etc/rancher/k3s/config.yaml
     nodeFilters: ["server:*"]
-  - description: K3s agent configuration
-    source: k3s/agent.yaml
-    destination: /etc/rancher/k3s/config.yaml
-    nodeFilters: ["agent:*"]
   - description: Upstream DNS servers of the pods
     source: k3s/resolv.conf
     destination: /etc/rancher/k3s/resolv.conf
-    nodeFilters: ["server:*", "agent:*"]
+    nodeFilters: ["server:*"]
   - description: Kubernetes audit policy
     source: k3s/audit-policy.yaml
     destination: /var/lib/rancher/k3s/server/audit/policy.yaml

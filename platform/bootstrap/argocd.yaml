@@ -42,7 +42,9 @@ spec:
         server.insecure: true
       cm:
         application.resourceTrackingMethod: annotation
-        timeout.reconciliation: 180s
+        # Also the delay before a new attempt after a failed comparison
+        timeout.reconciliation: 60s
+        timeout.reconciliation.jitter: 10s
         # Without this check, sync waves do not wait for the Applications of the
         # previous wave to be healthy
         resource.customizations.health.argoproj.io_Application: |
