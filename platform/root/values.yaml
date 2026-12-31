@@ -8,10 +8,11 @@ source:
 
 # Each key is a directory of platform/. A wave starts once the previous one is
 # healthy.
-#   namespace  destination of the resources that do not set their own
-#   wave       order of installation
-#   helm       true for a chart: values.yaml of the component, then
-#              clusters/<cluster>/values/<component>.yaml when it exists
+#   namespace    destination of the resources that do not set their own
+#   podSecurity  creates the namespace with this Pod Security level
+#   wave         order of installation
+#   helm         true for a chart: values.yaml of the component, then
+#                clusters/<cluster>/values/<component>.yaml when it exists
 components:
   bootstrap:
     namespace: kube-system
@@ -19,3 +20,29 @@ components:
   baseline:
     namespace: kube-system
     wave: -10
+  cert-manager:
+    namespace: cert-manager
+    podSecurity: restricted
+    wave: -9
+    helm: true
+  pki:
+    namespace: cert-manager
+    wave: -8
+  openbao:
+    namespace: openbao
+    podSecurity: restricted
+    wave: -7
+    helm: true
+  tofu:
+    namespace: tofu
+    podSecurity: restricted
+    wave: -6
+    helm: true
+  external-secrets:
+    namespace: external-secrets
+    podSecurity: restricted
+    wave: -6
+    helm: true
+  secret-store:
+    namespace: external-secrets
+    wave: -5

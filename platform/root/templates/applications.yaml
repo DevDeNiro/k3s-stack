@@ -29,8 +29,17 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    {{- with $component.podSecurity }}
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: {{ . }}
+        pod-security.kubernetes.io/warn: restricted
+    {{- end }}
     syncOptions:
       - ServerSideApply=true
+      {{- if $component.podSecurity }}
+      - CreateNamespace=true
+      {{- end }}
     retry:
       limit: -1
       backoff:

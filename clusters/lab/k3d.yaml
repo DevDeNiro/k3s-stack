@@ -11,9 +11,9 @@ kind: Simple
 metadata:
   name: lab
 image: rancher/k3s:v1.36.8-k3s1
-# Three servers and no agent: with an explicit subnet, k3d only fixes the address of
-# the servers. Docker may swap the others at a restart, which breaks Cilium.
-servers: 3
+# One server, no agent. k3d only fixes the address of the servers: with agents,
+# Docker may swap the addresses at a restart, which breaks Cilium.
+servers: 1
 agents: 0
 subnet: 172.30.0.0/24
 
@@ -47,6 +47,10 @@ files:
   - description: GitOps engine (Argo CD)
     source: ../../platform/bootstrap/argocd.yaml
     destination: /var/lib/rancher/k3s/server/manifests/platform-argocd.yaml
+    nodeFilters: ["server:*"]
+  - description: Bootstrap secrets, created once from secret-zero.example.yaml
+    source: secret-zero.yaml
+    destination: /var/lib/rancher/k3s/server/manifests/platform-secret-zero.yaml
     nodeFilters: ["server:*"]
   - description: Root Application, the only object that is not managed from Git
     destination: /var/lib/rancher/k3s/server/manifests/platform-root.yaml

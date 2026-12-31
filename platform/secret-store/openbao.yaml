@@ -1,0 +1,38 @@
+# Read access to the secrets of the platform (KV engine "platform"). The role and its
+# policy are declared in platform/tofu. Tenants get their own store.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-platform
+  namespace: external-secrets
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-platform
+spec:
+  # Platform namespaces only: a tenant must not read the secrets of the platform
+  conditions:
+    - namespaces:
+        - argocd
+        - keycloak
+        - postgres
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: platform
+      version: v2
+      caProvider:
+        type: ConfigMap
+        name: internal-ca
+        key: ca.crt
+        namespace: external-secrets
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets
+          serviceAccountRef:
+            name: openbao-platform
+            namespace: external-secrets
+            audiences: [openbao]

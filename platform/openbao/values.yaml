@@ -1,0 +1,126 @@
+openbao:
+  fullnameOverride: openbao
+  global:
+    tlsDisable: false
+  injector:
+    enabled: false
+  server:
+    priorityClassName: platform-critical
+    updateStrategyType: RollingUpdate
+    # Restarts the server when its configuration changes
+    configAnnotation: true
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }
+    statefulSet:
+      securityContext:
+        pod:
+          runAsNonRoot: true
+          runAsUser: 100
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        container:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+    extraEnvironmentVars:
+      BAO_CACERT: /openbao/tls/ca.crt
+    volumes:
+      - name: tls
+        secret:
+          secretName: openbao-tls
+      - name: unseal
+        secret:
+          secretName: openbao-unseal
+    volumeMounts:
+      - name: tls
+        mountPath: /openbao/tls
+        readOnly: true
+      - name: unseal
+        mountPath: /openbao/unseal
+        readOnly: true
+    dataStorage:
+      size: 2Gi
+    ha:
+      enabled: false
+    standalone:
+      enabled: true
+      config: |
+        ui = true
+
+        listener "tcp" {
+          address         = "[::]:8200"
+          cluster_address = "[::]:8201"
+          tls_cert_file   = "/openbao/tls/tls.crt"
+          tls_key_file    = "/openbao/tls/tls.key"
+        }
+
+        storage "raft" {
+          path    = "/openbao/data"
+          node_id = "openbao-0"
+        }
+
+        # The key comes from secret-zero. A real environment uses an HSM or a KMS.
+        seal "static" {
+          current_key_id = "1"
+          current_key    = "file:///openbao/unseal/key"
+        }
+
+        audit "file" "stdout" {
+          description = "Collected with the logs of the pod"
+          options {
+            file_path = "stdout"
+          }
+        }
+
+        # Runs once, at the very first start. It only opens the door to OpenTofu,
+        # which manages everything else (platform/tofu). The root token is revoked.
+        initialize "kubernetes_auth" {
+          request "enable" {
+            operation = "update"
+            path      = "sys/auth/kubernetes"
+            data = {
+              type = "kubernetes"
+            }
+          }
+          request "configure" {
+            operation = "update"
+            path      = "auth/kubernetes/config"
+            data = {
+              kubernetes_host = "https://kubernetes.default.svc"
+            }
+          }
+        }
+
+        initialize "tofu" {
+          request "policy" {
+            operation = "update"
+            path      = "sys/policies/acl/tofu"
+            data = {
+              policy = <<-EOT
+                path "sys/mounts" { capabilities = ["read"] }
+                path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete"] }
+                path "sys/auth" { capabilities = ["read"] }
+                path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "sudo"] }
+                path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                path "auth/+/role/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+                path "auth/+/config" { capabilities = ["create", "read", "update"] }
+                path "platform/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+              EOT
+            }
+          }
+          request "role" {
+            operation = "update"
+            path      = "auth/kubernetes/role/tofu"
+            data = {
+              bound_service_account_names      = ["tofu"]
+              bound_service_account_namespaces = ["tofu"]
+              audience                         = "openbao"
+              token_policies                   = ["tofu"]
+              token_ttl                        = "15m"
+              token_max_ttl                    = "15m"
+            }
+          }
+        }
