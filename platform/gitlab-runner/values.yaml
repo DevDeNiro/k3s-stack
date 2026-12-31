@@ -1,4 +1,6 @@
 gitlab-runner:
+  # Architecture of the nodes: clusters/<cluster>/values/gitlab-runner.yaml
+  arch: amd64
   gitlabUrl: https://gitlab.com
   # The runner is declared in OpenTofu: a restart must not delete it
   unregisterRunners: false
@@ -25,6 +27,8 @@ gitlab-runner:
           memory_request = "256Mi"
           memory_limit = "2Gi"
           helper_memory_limit = "256Mi"
+          [runners.kubernetes.node_selector]
+            "kubernetes.io/arch" = "{{ .Values.arch }}"
           [runners.kubernetes.pod_labels]
             "platform.k3s-stack.io/ci-job" = "true"
           [runners.kubernetes.pod_security_context]
