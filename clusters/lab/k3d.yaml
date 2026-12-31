@@ -14,6 +14,10 @@ image: rancher/k3s:v1.36.8-k3s1
 servers: 1
 agents: 2
 
+# With an explicit subnet, k3d gives each node a fixed address. Otherwise Docker may
+# swap them at a restart, and Cilium keeps sending the traffic to the old ones.
+subnet: 172.30.0.0/24
+
 kubeAPI:
   hostIP: "127.0.0.1"
   hostPort: "6443"
