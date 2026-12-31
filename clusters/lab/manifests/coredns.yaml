@@ -1,0 +1,19 @@
+# Every name of the platform domain leads the pods to the gateway, through the k3d load
+# balancer (see hostAliases in k3d.yaml, which covers the node). Imported by the CoreDNS
+# of K3s.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  platform.server: |
+    k3s-stack.localhost:53 {
+      errors
+      template IN A k3s-stack.localhost {
+        answer "{{ .Name }} 60 IN A 172.30.0.2"
+      }
+      template IN ANY k3s-stack.localhost {
+        rcode NOERROR
+      }
+    }
