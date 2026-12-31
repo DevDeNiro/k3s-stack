@@ -1,0 +1,2 @@
+harbor:
+  externalURL: https://harbor.k3s-stack.localhost

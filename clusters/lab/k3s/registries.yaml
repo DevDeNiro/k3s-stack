@@ -1,0 +1,16 @@
+# Public images go through the proxy caches of Harbor (platform/tofu, stack "registry").
+# containerd falls back to the original registry while Harbor does not answer, which is
+# the case during the bootstrap.
+mirrors:
+  docker.io:
+    endpoint: ["https://harbor.k3s-stack.localhost"]
+    rewrite: { "^(.*)$": "cache-docker/$1" }
+  ghcr.io:
+    endpoint: ["https://harbor.k3s-stack.localhost"]
+    rewrite: { "^(.*)$": "cache-ghcr/$1" }
+  quay.io:
+    endpoint: ["https://harbor.k3s-stack.localhost"]
+    rewrite: { "^(.*)$": "cache-quay/$1" }
+  registry.k8s.io:
+    endpoint: ["https://harbor.k3s-stack.localhost"]
+    rewrite: { "^(.*)$": "cache-k8s/$1" }

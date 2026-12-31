@@ -1,0 +1,66 @@
+# Set by platform/root
+domain: ""
+postgresImage: ghcr.io/cloudnative-pg/postgresql:18.4-minimal-trixie
+
+harbor:
+  fullnameOverride: harbor
+  # TLS ends at the gateway. externalURL is cluster-specific:
+  # clusters/<cluster>/values/harbor.yaml
+  expose:
+    type: clusterIP
+    tls: { enabled: false }
+  updateStrategy: { type: Recreate }
+
+  # Every secret comes from OpenBao (platform/tofu, stack "platform"): the chart would
+  # otherwise generate new ones at each rendering
+  existingSecretAdminPassword: harbor-secrets
+  existingSecretSecretKey: harbor-secrets
+  # Certificate of the token service. Its Secret also holds the internal CA
+  caBundleSecretName: harbor-token
+  core:
+    existingSecret: harbor-secrets
+    existingXsrfSecret: harbor-secrets
+    existingXsrfSecretKey: CSRF_KEY
+    secretName: harbor-token
+    priorityClassName: platform-critical
+    resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+  jobservice:
+    existingSecret: harbor-secrets
+    priorityClassName: platform-critical
+    jobLoggers: [database]
+    resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+  registry:
+    existingSecret: harbor-secrets
+    relativeurls: true
+    credentials: { existingSecret: harbor-secrets }
+    priorityClassName: platform-critical
+    registry:
+      resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 384Mi } }
+    controller:
+      resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+  portal:
+    resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+  nginx:
+    resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 128Mi } }
+  trivy:
+    resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 1Gi } }
+
+  database:
+    type: external
+    external:
+      host: harbor-db-rw
+      port: "5432"
+      username: harbor
+      coreDatabase: registry
+      existingSecret: harbor-db-app
+      sslmode: require
+  redis:
+    internal:
+      priorityClassName: platform-critical
+      resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+  persistence:
+    resourcePolicy: ""
+    persistentVolumeClaim:
+      registry: { size: 20Gi }
+      redis: { size: 1Gi }
+      trivy: { size: 5Gi }

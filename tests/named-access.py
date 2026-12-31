@@ -2,7 +2,7 @@
 """End-to-end check of the named access on the lab: python3 tests/named-access.py
 
 Logs in to Keycloak like a browser (login form, PKCE), then uses that identity on the
-Kubernetes API and on Argo CD. Never prints a password or a token.
+Kubernetes API, on Argo CD and on Harbor. Never prints a password or a token.
 """
 import base64, hashlib, html, http.cookiejar, json, os, re, secrets, socket, ssl
 import subprocess, sys, tempfile, urllib.error
@@ -11,7 +11,7 @@ from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, HTTPSHandle
 
 DOMAIN, USER, CONTEXT = "k3s-stack.localhost", "devdeniro", "k3d-lab"
 CA = os.path.join(os.path.dirname(__file__), "../clusters/lab/internal-ca.crt")
-AUTH, ARGOCD = f"https://auth.{DOMAIN}", f"https://argocd.{DOMAIN}"
+AUTH, ARGOCD, HARBOR = (f"https://{name}.{DOMAIN}" for name in ("auth", "argocd", "harbor"))
 OIDC, CALLBACK = f"{AUTH}/realms/platform/protocol/openid-connect", "http://localhost:8000"
 
 resolve = socket.getaddrinfo
@@ -97,6 +97,12 @@ info = json.load(browser.open(f"{ARGOCD}/api/v1/session/userinfo"))
 check("Argo CD identity", bool(info.get("loggedIn")), info.get("groups"))
 apps = json.load(browser.open(f"{ARGOCD}/api/v1/applications")).get("items") or []
 check("Argo CD rights", len(apps) > 0, f"{len(apps)} applications")
+
+# Harbor too, with the rights of the group
+browser.open(f"{HARBOR}/c/oidc/login")
+user = json.load(browser.open(f"{HARBOR}/api/v2.0/users/current"))
+check("Harbor identity", user.get("username") == USER)
+check("Harbor rights", bool(user.get("sysadmin_flag") or user.get("admin_role_in_auth")))
 
 check("master realm not published", status(f"{AUTH}/realms/master") == 404)
 check("admin console not published", status(f"{AUTH}/admin/") == 404)

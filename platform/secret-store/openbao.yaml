@@ -17,6 +17,7 @@ spec:
     - namespaces:
         - argocd
         - keycloak
+        - harbor
         - tofu
   provider:
     vault:
