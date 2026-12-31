@@ -80,6 +80,8 @@ components:
     helm: true
     values:
       stack: identity
+      waitFor: http://keycloak.keycloak.svc:8080/realms/master
+      driftSchedule: "22 * * * *"
   harbor:
     namespace: harbor
     podSecurity: restricted
@@ -92,6 +94,8 @@ components:
     helm: true
     values:
       stack: registry
+      waitFor: http://harbor.harbor.svc/api/v2.0/ping
+      driftSchedule: "37 * * * *"
   kyverno:
     namespace: kyverno
     podSecurity: restricted
@@ -105,6 +109,7 @@ components:
     values:
       stack: gitlab
       gitlab: true
+      driftSchedule: "52 * * * *"
   kyverno-policies:
     namespace: kyverno
     wave: 0

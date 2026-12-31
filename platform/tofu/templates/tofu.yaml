@@ -19,6 +19,11 @@ spec:
       command: ["/bin/sh", "-ec"]
       args:
         - |
+          {{- with .root.Values.waitFor }}
+          # Downloading the providers for a service that is still starting wastes the CPU
+          # the service needs
+          until wget -q -T 5 -O /dev/null {{ . | quote }}; do sleep 5; done
+          {{- end }}
           cp /config/*.tf /work/
           cd /work
           tofu init -input=false -no-color
