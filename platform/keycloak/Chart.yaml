@@ -1,0 +1,6 @@
+apiVersion: v2
+name: keycloak
+description: Identities of the platform. Realms are declared in platform/tofu
+type: application
+version: 1.0.0
+appVersion: 26.8.4

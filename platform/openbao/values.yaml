@@ -113,9 +113,9 @@ openbao:
           }
           request "role" {
             operation = "update"
-            path      = "auth/kubernetes/role/tofu"
+            path      = "auth/kubernetes/role/tofu-platform"
             data = {
-              bound_service_account_names      = ["tofu"]
+              bound_service_account_names      = ["tofu-platform"]
               bound_service_account_namespaces = ["tofu"]
               audience                         = "openbao"
               token_policies                   = ["tofu"]

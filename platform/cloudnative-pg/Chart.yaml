@@ -1,0 +1,9 @@
+apiVersion: v2
+name: cloudnative-pg
+description: PostgreSQL operator. Each consumer declares its own Cluster, in its namespace
+type: application
+version: 1.0.0
+dependencies:
+  - name: cloudnative-pg
+    version: 0.30.0
+    repository: https://cloudnative-pg.github.io/charts

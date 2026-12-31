@@ -17,7 +17,7 @@ spec:
     - namespaces:
         - argocd
         - keycloak
-        - postgres
+        - tofu
   provider:
     vault:
       server: https://openbao.openbao.svc:8200

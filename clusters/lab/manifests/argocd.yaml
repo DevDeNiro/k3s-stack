@@ -1,0 +1,19 @@
+# Cluster-specific values of platform/bootstrap/argocd.yaml, merged by K3s
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: argocd
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  valuesContent: |-
+    configs:
+      cm:
+        url: https://argocd.k3s-stack.localhost
+        oidc.config: |
+          name: Keycloak
+          issuer: https://auth.k3s-stack.localhost/realms/platform
+          clientID: argocd
+          enablePKCEAuthentication: true
+          requestedScopes: [openid, profile, email, groups]

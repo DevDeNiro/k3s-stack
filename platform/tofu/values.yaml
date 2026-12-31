@@ -1,3 +1,9 @@
 image: ghcr.io/opentofu/opentofu
+# Directory of config/ to apply, with config/common
+stack: platform
+# Set by platform/root
+domain: ""
+# People with full rights on the platform (stack "identity")
+admins: []
 # Drift detection: a failed Job means that the reality no longer matches Git
 driftSchedule: "17 * * * *"

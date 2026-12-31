@@ -1,5 +1,7 @@
 # Name of the directory of clusters/ holding the values of the cluster
 cluster: ""
+# DNS domain of the platform, given to every chart as "domain"
+domain: ""
 
 source:
   repoURL: https://github.com/DevDeNiro/k3s-stack.git
@@ -13,11 +15,16 @@ source:
 #   wave         order of installation
 #   helm         true for a chart: values.yaml of the component, then
 #                clusters/<cluster>/values/<component>.yaml when it exists
+#   values       values of the chart set here
+#   chart        directory of platform/ when it differs from the key
 components:
   bootstrap:
     namespace: kube-system
     wave: -20
   baseline:
+    namespace: kube-system
+    wave: -10
+  gateway-api:
     namespace: kube-system
     wave: -10
   cert-manager:
@@ -46,3 +53,30 @@ components:
   secret-store:
     namespace: external-secrets
     wave: -5
+  nginx-gateway:
+    namespace: nginx-gateway
+    # The data plane binds ports 80 and 443 of the node
+    podSecurity: privileged
+    wave: -7
+    helm: true
+  cloudnative-pg:
+    namespace: cnpg-system
+    podSecurity: restricted
+    wave: -7
+    helm: true
+  gateway:
+    namespace: nginx-gateway
+    wave: -5
+    helm: true
+  keycloak:
+    namespace: keycloak
+    podSecurity: restricted
+    wave: -4
+    helm: true
+  tofu-identity:
+    namespace: tofu
+    chart: tofu
+    wave: -3
+    helm: true
+    values:
+      stack: identity
