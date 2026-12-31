@@ -33,6 +33,10 @@ files:
     source: k3s/agent.yaml
     destination: /etc/rancher/k3s/config.yaml
     nodeFilters: ["agent:*"]
+  - description: Upstream DNS servers of the pods
+    source: k3s/resolv.conf
+    destination: /etc/rancher/k3s/resolv.conf
+    nodeFilters: ["server:*", "agent:*"]
   - description: Kubernetes audit policy
     source: k3s/audit-policy.yaml
     destination: /var/lib/rancher/k3s/server/audit/policy.yaml

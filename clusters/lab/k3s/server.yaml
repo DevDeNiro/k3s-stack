@@ -20,6 +20,7 @@ kube-apiserver-arg:
   - audit-log-maxsize=50
 
 # Same kubelet settings as agent.yaml
+resolv-conf: /etc/rancher/k3s/resolv.conf
 kubelet-arg:
   - kube-reserved=cpu=200m,memory=384Mi
   - system-reserved=cpu=100m,memory=128Mi
