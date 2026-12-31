@@ -20,6 +20,8 @@ resource "gitlab_project" "this" {
   merge_method                     = "ff"
   squash_option                    = "default_on"
   remove_source_branch_after_merge = true
+  # Only the runner of the cluster: it alone reaches OpenBao and Harbor
+  shared_runners_enabled = false
 }
 
 # Jobs run in the cluster. The runner is shared by the projects of the group.
