@@ -119,7 +119,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 3
+  # Keycloak may still be starting
+  backoffLimit: 6
   activeDeadlineSeconds: 900
   template:
     {{- include "tofu.pod" (dict "root" . "command" "tofu apply -input=false -no-color -auto-approve -lock-timeout=5m") | nindent 4 }}
