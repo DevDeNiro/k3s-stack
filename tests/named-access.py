@@ -34,6 +34,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 tls = HTTPSHandler(context=ssl.create_default_context(cafile=CA))
 browser = build_opener(tls, HTTPCookieProcessor(http.cookiejar.CookieJar()), Redirects)
+browser.addheaders = [("Accept", "text/html,application/json")]
 failures = 0
 
 
