@@ -16,7 +16,26 @@ spec:
   matchConstraints:
     {{- include "tenants" . | nindent 4 }}
     resourceRules:
-      - { apiGroups: [""], apiVersions: [v1], resources: [pods, pods/ephemeralcontainers], operations: [CREATE, UPDATE] }
+      - { apiGroups: [""], apiVersions: [v1], resources: [pods], operations: [CREATE, UPDATE] }
+  validations:
+    - expression: >-
+        ({{ include "containers" . }}).all(c, c.image.startsWith("harbor.{{ .Values.domain }}/apps/"))
+      message: "Images must come from harbor.{{ .Values.domain }}/apps/"
+---
+# Same rule for the debug containers added to a running pod. Admission only: Kyverno
+# cannot report on a subresource.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: trusted-registry-debug
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background: { enabled: false }
+  matchConstraints:
+    {{- include "tenants" . | nindent 4 }}
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], resources: [pods/ephemeralcontainers], operations: [UPDATE] }
   validations:
     - expression: >-
         ({{ include "containers" . }}).all(c, c.image.startsWith("harbor.{{ .Values.domain }}/apps/"))
