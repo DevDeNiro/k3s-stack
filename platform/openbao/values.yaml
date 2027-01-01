@@ -107,6 +107,7 @@ openbao:
                 path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
                 path "auth/+/role/*" { capabilities = ["create", "read", "update", "delete", "list"] }
                 path "auth/+/config" { capabilities = ["create", "read", "update"] }
+                path "transit/*" { capabilities = ["create", "read", "update", "delete", "list"] }
                 path "platform/*" { capabilities = ["create", "read", "update", "delete", "list"] }
               EOT
             }

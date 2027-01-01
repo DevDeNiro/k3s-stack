@@ -1,0 +1,7 @@
+apiVersion: v2
+name: service
+description: >-
+  Golden path of an HTTP service. An application only provides its values: security,
+  probes, network rules and secrets are already right.
+type: application
+version: 1.0.0

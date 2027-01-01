@@ -80,6 +80,8 @@ components:
     helm: true
     values:
       stack: identity
+      waitFor: http://keycloak.keycloak.svc:8080/realms/master
+      driftSchedule: "22 * * * *"
   harbor:
     namespace: harbor
     podSecurity: restricted
@@ -92,3 +94,29 @@ components:
     helm: true
     values:
       stack: registry
+      waitFor: http://harbor.harbor.svc/api/v2.0/ping
+      driftSchedule: "37 * * * *"
+  kyverno:
+    namespace: kyverno
+    podSecurity: restricted
+    wave: -4
+    helm: true
+  tofu-gitlab:
+    namespace: tofu
+    chart: tofu
+    wave: -1
+    helm: true
+    values:
+      stack: gitlab
+      gitlab: true
+      driftSchedule: "52 * * * *"
+  kyverno-policies:
+    namespace: kyverno
+    wave: 0
+    helm: true
+  gitlab-runner:
+    namespace: gitlab-runner
+    # The jobs run as an ordinary user, but GitLab does not set a seccomp profile
+    podSecurity: baseline
+    wave: 0
+    helm: true

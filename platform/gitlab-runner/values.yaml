@@ -1,0 +1,41 @@
+gitlab-runner:
+  # Architecture of the nodes: clusters/<cluster>/values/gitlab-runner.yaml
+  arch: amd64
+  gitlabUrl: https://gitlab.com
+  # The runner is declared in OpenTofu: a restart must not delete it
+  unregisterRunners: false
+  concurrent: 2
+  priorityClassName: ""
+  rbac: { create: true }
+  serviceAccount: { create: true }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  runners:
+    secret: gitlab-runner-token
+    config: |
+      [[runners]]
+        environment = ["SSL_CERT_DIR=/etc/ssl/certs:/etc/internal-ca", "HOME=/tmp"]
+        [runners.kubernetes]
+          namespace = "gitlab-runner"
+          image = "alpine:3.22"
+          privileged = false
+          allow_privilege_escalation = false
+          automount_service_account_token = false
+          cap_drop = ["ALL"]
+          cpu_request = "200m"
+          memory_request = "256Mi"
+          memory_limit = "2Gi"
+          helper_memory_limit = "256Mi"
+          [runners.kubernetes.node_selector]
+            "kubernetes.io/arch" = "{{ .Values.arch }}"
+          [runners.kubernetes.pod_labels]
+            "platform.k3s-stack.io/ci-job" = "true"
+          [runners.kubernetes.pod_security_context]
+            run_as_non_root = true
+            run_as_user = 1000
+            run_as_group = 1000
+            fs_group = 1000
+          [[runners.kubernetes.volumes.config_map]]
+            name = "internal-ca"
+            mount_path = "/etc/internal-ca"

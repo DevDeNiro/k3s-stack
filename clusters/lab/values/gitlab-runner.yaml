@@ -1,0 +1,3 @@
+# Apple Silicon
+gitlab-runner:
+  arch: arm64

@@ -1,0 +1,21 @@
+kyverno:
+  # The registry of the applications uses the internal CA
+  global:
+    extraEnvVars:
+      - { name: SSL_CERT_DIR, value: "/etc/ssl/certs:/etc/internal-ca" }
+  admissionController:
+    replicas: 1
+    extraVolumes: &volumes
+      - { name: internal-ca, configMap: { name: internal-ca } }
+    extraVolumeMounts: &mounts
+      - { name: internal-ca, mountPath: /etc/internal-ca, readOnly: true }
+    priorityClassName: platform-critical
+    container:
+      resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+  backgroundController: { enabled: false }
+  cleanupController:
+    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 128Mi } }
+  reportsController:
+    extraVolumes: *volumes
+    extraVolumeMounts: *mounts
+    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }

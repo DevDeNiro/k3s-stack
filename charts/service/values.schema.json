@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image"],
+  "properties": {
+    "global": { "type": "object" },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "digest"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      }
+    },
+    "replicas": { "type": "integer", "minimum": 0, "maximum": 10 },
+    "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+    "env": { "type": "object", "additionalProperties": { "type": "string" } },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "property"],
+        "properties": { "key": { "type": "string" }, "property": { "type": "string" } }
+      }
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "liveness": { "type": "string" }, "readiness": { "type": "string" } }
+    },
+    "resources": { "type": "object", "required": ["requests", "limits"] },
+    "host": { "type": "string" },
+    "allowFrom": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -19,6 +19,8 @@ spec:
         - keycloak
         - harbor
         - tofu
+        - kyverno
+        - gitlab-runner
   provider:
     vault:
       server: https://openbao.openbao.svc:8200

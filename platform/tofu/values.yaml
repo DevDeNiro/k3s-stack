@@ -5,5 +5,10 @@ stack: platform
 domain: ""
 # People with full rights on the platform (stack "identity")
 admins: []
+# Gives the GitLab token to the stack
+gitlab: false
+# URL that must answer before the stack is applied
+waitFor: ""
 # Drift detection: a failed Job means that the reality no longer matches Git
-driftSchedule: "17 * * * *"
+# One minute per stack, so that they do not start together
+driftSchedule: "7 * * * *"
